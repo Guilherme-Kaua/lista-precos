@@ -2,6 +2,19 @@
 
 Página em React com a lista de preços de uma loja, organizada por categorias. Fiz para consultar preço rápido no celular, sem abrir planilha.
 
+## Screenshots
+
+![Lista de preços em tela de desktop, com categorias e preços por unidade, caixa e cartão](docs/screenshots/lista-precos-desktop.jpg)
+
+*Versão desktop da lista de preços, organizada por categorias.*
+
+<p>
+  <img src="docs/screenshots/lista-precos-mobile.jpg" alt="Lista de preços no celular" width="320">
+  <img src="docs/screenshots/lista-precos-mobile-busca.jpg" alt="Busca por produto na lista de preços no celular" width="320">
+</p>
+
+*Uso no celular, incluindo a busca por produto.*
+
 ## O que a página faz
 
 - Produtos separados por categoria (bebidas, doces, salgadinhos e outras)

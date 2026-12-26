@@ -2,6 +2,8 @@
 
 Página em React com a lista de preços de uma loja, organizada por categorias. Fiz para consultar preço rápido no celular, sem abrir planilha.
 
+O projeto está evoluindo para um sistema de pedidos com retirada presencial. O documento de produto é o [PRD](docs/PRD.md): visão, escopo do MVP, regras de negócio e critérios de lançamento do piloto.
+
 ## Screenshots
 
 ![Lista de preços em tela de desktop, com categorias e preços por unidade, caixa e cartão](docs/screenshots/lista-precos-desktop.jpg)

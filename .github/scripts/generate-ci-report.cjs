@@ -91,6 +91,101 @@ function parseJunitXml(xmlPath) {
   };
 }
 
+function parseSurefireDir(dirPath) {
+  const empty = {
+    found: false,
+    total: 0,
+    passed: 0,
+    failed: 0,
+    errors: 0,
+    skipped: 0,
+    failedTests: [],
+  };
+
+  if (!fs.existsSync(dirPath)) return empty;
+  const files = fs
+    .readdirSync(dirPath)
+    .filter((name) => name.startsWith('TEST-') && name.endsWith('.xml'))
+    .map((name) => path.join(dirPath, name));
+
+  if (files.length === 0) return empty;
+
+  let total = 0;
+  let failed = 0;
+  let errors = 0;
+  let skipped = 0;
+  const failedTests = [];
+
+  for (const filePath of files) {
+    const content = fs.readFileSync(filePath, 'utf8');
+    const attrNumber = (attr) => {
+      const m = content.match(new RegExp(`<testsuite[^>]*\\b${attr}="(\\d+)"`));
+      return m ? Number(m[1]) : 0;
+    };
+
+    total += attrNumber('tests');
+    failed += attrNumber('failures');
+    errors += attrNumber('errors');
+    skipped += attrNumber('skipped');
+
+    const testcaseRegex = /<testcase\b([^>]*)>([\s\S]*?)<\/testcase>/g;
+    let tc;
+    while ((tc = testcaseRegex.exec(content)) !== null) {
+      const failMatch = tc[2].match(/<(failure|error)\b([^>]*)>([\s\S]*?)<\/\1>/);
+      if (!failMatch) continue;
+      const nameMatch = tc[1].match(/\bname="([^"]+)"/);
+      const classMatch = tc[1].match(/\bclassname="([^"]+)"/);
+      const msgMatch = failMatch[2].match(/\bmessage="([^"]*)"/);
+      const shortClass = classMatch ? classMatch[1].split('.').pop() : path.basename(filePath);
+      failedTests.push({
+        name: `[Backend] ${shortClass} > ${unescapeXml(nameMatch ? nameMatch[1] : 'Teste')}`,
+        message: unescapeXml(msgMatch ? msgMatch[1] : 'Falha no teste'),
+        details: unescapeXml(failMatch[3]).trim().split(/\r?\n/).slice(0, 6).join('\n'),
+      });
+    }
+  }
+
+  const totalFailed = failed + errors;
+  return {
+    found: true,
+    total,
+    passed: Math.max(0, total - totalFailed - skipped),
+    failed: totalFailed,
+    errors,
+    skipped,
+    failedTests,
+  };
+}
+
+function parseJacocoCsv(csvPath) {
+  if (!fs.existsSync(csvPath)) return null;
+  const lines = fs.readFileSync(csvPath, 'utf8').trim().split(/\r?\n/);
+  if (lines.length <= 1) return null;
+
+  let branchMissed = 0;
+  let branchCovered = 0;
+  let lineMissed = 0;
+  let lineCovered = 0;
+
+  for (let i = 1; i < lines.length; i += 1) {
+    const parts = lines[i].split(',');
+    if (parts.length < 9) continue;
+    branchMissed += Number(parts[5] || 0);
+    branchCovered += Number(parts[6] || 0);
+    lineMissed += Number(parts[7] || 0);
+    lineCovered += Number(parts[8] || 0);
+  }
+
+  const totalLines = lineCovered + lineMissed;
+  const totalBranches = branchCovered + branchMissed;
+  return {
+    linePct: totalLines > 0 ? ((lineCovered / totalLines) * 100).toFixed(1) : '0.0',
+    branchPct: totalBranches > 0 ? ((branchCovered / totalBranches) * 100).toFixed(1) : '0.0',
+    linesCovered: lineCovered,
+    totalLines,
+  };
+}
+
 function buildAuthHeaders(sonarToken) {
   if (!sonarToken) return {};
   return {
@@ -288,6 +383,8 @@ function renderReport({
   sonarJobStatus,
   stepSummary,
   testReport,
+  backendTests,
+  backendCoverage,
   sonar,
 }) {
   const qgStatus = sonar?.qualityGate?.status || null;
@@ -301,6 +398,7 @@ function renderReport({
   const lintOutcome = stepSummary?.lint || (buildJobStatus === 'success' ? 'success' : 'unknown');
   const testOutcome = stepSummary?.test || (buildJobStatus === 'success' ? 'success' : 'unknown');
   const buildOutcome = stepSummary?.build || (buildJobStatus === 'success' ? 'success' : 'unknown');
+  const backendOutcome = stepSummary?.backend || null;
 
   let testStatusCell = formatStepStatus(testOutcome);
   let testDetailsCell = '`node --test`';
@@ -312,6 +410,15 @@ function renderReport({
       testStatusCell = `✅ ${testReport.passed} passaram`;
     }
     testDetailsCell = `${testReport.total} total (${testReport.failed} falhas, ${testReport.skipped} ignorados)${durationText}`;
+  }
+
+  let backendTestStatusCell = formatStepStatus(backendOutcome);
+  let backendTestDetailsCell = 'Java 21 / Spring Boot / Flyway (PostgreSQL 16)';
+  if (backendTests?.found) {
+    backendTestStatusCell = backendTests.failed > 0
+      ? `❌ ${backendTests.failed} falharam`
+      : `✅ ${backendTests.passed} passaram`;
+    backendTestDetailsCell = `${backendTests.total} total (${backendTests.failed} falhas, ${backendTests.skipped} ignorados) · PostgreSQL 16`;
   }
 
   let qgStatusCell = '⏭️ Não configurado';
@@ -348,17 +455,28 @@ function renderReport({
   lines.push('');
   lines.push('| Componente | Etapa | Status | Detalhes / Métricas |');
   lines.push('| :--- | :--- | :---: | :--- |');
+  if (backendOutcome || backendTests?.found) {
+    lines.push(`| **Backend** (Spring Boot) | Build & Flyway | ${formatStepStatus(backendOutcome)} | Java 21 / Maven / PostgreSQL 16 |`);
+    lines.push(`| | Testes Automatizados | ${backendTestStatusCell} | ${backendTestDetailsCell} |`);
+    if (backendCoverage) {
+      lines.push(`| | Cobertura (JaCoCo) | 📈 ${backendCoverage.linePct}% | Linhas: ${backendCoverage.linesCovered}/${backendCoverage.totalLines} (${backendCoverage.branchPct}% branches) |`);
+    }
+  }
   lines.push(`| **Frontend** (React + Vite) | Linter (ESLint) | ${formatStepStatus(lintOutcome)} | \`--max-warnings 0\` |`);
   lines.push(`| | Testes Automatizados | ${testStatusCell} | ${testDetailsCell} |`);
   lines.push(`| | Build de Produção | ${formatStepStatus(buildOutcome)} | Vite Build (\`lista-precos/\`) |`);
-  lines.push(`| | SonarQube Quality Gate | ${qgStatusCell} | ${qgDetailsCell} |`);
+  lines.push(`| **Qualidade** (SonarCloud) | Quality Gate | ${qgStatusCell} | ${qgDetailsCell} |`);
   lines.push('');
 
-  if (testReport.failedTests.length > 0) {
+  const allFailedTests = [
+    ...(backendTests?.failedTests || []),
+    ...(testReport.failedTests || []),
+  ];
+  if (allFailedTests.length > 0) {
     lines.push('### ❌ Testes que Falharam');
     lines.push('');
-    for (const failed of testReport.failedTests) {
-      lines.push(`<details open>`);
+    for (const failed of allFailedTests) {
+      lines.push('<details open>');
       lines.push(`<summary><strong>${escapeTableCell(failed.name)}</strong> — ${escapeTableCell(failed.message)}</summary>`);
       lines.push('');
       if (failed.details) {
@@ -452,6 +570,8 @@ async function generateReport({ github, context, core }) {
   const artifactsDir = path.join(baseDir, 'ci-artifacts');
   const stepSummary = readJsonIfExists(path.join(artifactsDir, 'ci-summary.json'));
   const testReport = parseJunitXml(path.join(artifactsDir, 'test-results.xml'));
+  const backendTests = parseSurefireDir(path.join(artifactsDir, 'backend-surefire'));
+  const backendCoverage = parseJacocoCsv(path.join(artifactsDir, 'backend-jacoco', 'jacoco.csv'));
 
   const prNumber = context.issue?.number || context.payload?.pull_request?.number || null;
   const fullSha = context.payload?.pull_request?.head?.sha || context.sha || '';
@@ -485,6 +605,8 @@ async function generateReport({ github, context, core }) {
     sonarJobStatus,
     stepSummary,
     testReport,
+    backendTests,
+    backendCoverage,
     sonar,
   });
 

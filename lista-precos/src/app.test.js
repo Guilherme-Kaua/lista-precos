@@ -18,5 +18,5 @@ test('vite.config.js mantém o base path do GitHub Pages', () => {
 test('main.jsx renderiza o componente App', () => {
   const entry = readFileSync(new URL('./main.jsx', import.meta.url), 'utf8')
 
-  assert.match(entry, /COMPONENTE_INEXISTENTE_VALIDACAO_CI_VERMELHA/)
+  assert.match(entry, /import App from ['"]\.\/App\.jsx['"]/)
 })

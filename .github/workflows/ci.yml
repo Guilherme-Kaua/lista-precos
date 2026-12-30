@@ -1,0 +1,126 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: lista-precos
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: lista-precos/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        id: lint
+        run: npm run lint
+
+      - name: Test
+        id: test
+        run: npm test -- --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=test-results.xml
+
+      - name: Build
+        id: build_app
+        run: npm run build
+
+      - name: Save CI summary
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p ../ci-artifacts
+          if [ -f test-results.xml ]; then
+            cp test-results.xml ../ci-artifacts/test-results.xml
+          fi
+          cat <<EOF > ../ci-artifacts/ci-summary.json
+          {
+            "lint": "${{ steps.lint.outcome }}",
+            "test": "${{ steps.test.outcome }}",
+            "build": "${{ steps.build_app.outcome }}"
+          }
+          EOF
+
+      - name: Upload CI artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-artifacts
+          path: ci-artifacts
+          retention-days: 1
+
+  sonar:
+    name: SonarQube Cloud
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+    steps:
+      - name: Aviso de configuração do SonarQube Cloud
+        if: env.SONAR_TOKEN == ''
+        run: |
+          echo "::notice::SONAR_TOKEN não configurado nos secrets do repositório. Configure o projeto no sonarcloud.io e adicione o secret SONAR_TOKEN para ativar a análise de Code Smells e Quality Gate no PR."
+
+      - name: Checkout completo para análise Sonar
+        if: env.SONAR_TOKEN != ''
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: SonarQube Cloud Scan
+        if: env.SONAR_TOKEN != ''
+        uses: SonarSource/sonarqube-scan-action@v7
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+  ci-report:
+    name: Relatório Visual no PR
+    needs: [build, sonar]
+    if: always() && github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download CI artifacts
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: ci-artifacts
+          path: ci-artifacts
+
+      - name: Publicar relatório consolidado no PR
+        uses: actions/github-script@v7
+        env:
+          BUILD_JOB_STATUS: ${{ needs.build.result }}
+          SONAR_JOB_STATUS: ${{ needs.sonar.result }}
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_PROJECT_KEY: Guilherme-Kaua_lista-precos
+        with:
+          script: |
+            const generateReport = require('./.github/scripts/generate-ci-report.cjs');
+            await generateReport({ github, context, core });

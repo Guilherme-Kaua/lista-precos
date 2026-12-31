@@ -1,6 +1,14 @@
 package com.listaprecos.catalogo;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.everyItem;
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.containsStringIgnoringCase;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.listaprecos.catalogo.model.Apresentacao;
 import com.listaprecos.catalogo.model.Categoria;
@@ -19,12 +27,15 @@ import java.util.List;
 import java.util.Locale;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
 
 @SpringBootTest
+@AutoConfigureMockMvc
 @ActiveProfiles({"test", "dev"})
 @TestPropertySource(properties = {
         "spring.flyway.default-schema=dev_seed_test",
@@ -46,6 +57,9 @@ class CatalogoDevSeedTest {
 
     @Autowired
     private PrecoRepository precoRepository;
+
+    @Autowired
+    private MockMvc mockMvc;
 
     @Test
     void devePopularCatalogoDeDesenvolvimentoSemTabacoEComDisponibilidadeManual() {
@@ -99,5 +113,20 @@ class CatalogoDevSeedTest {
 
         assertThat(valorDinheiro).isEqualByComparingTo("62.00");
         assertThat(valorCredito).isEqualByComparingTo("64.00");
+    }
+
+    @Test
+    void deveExporCatalogoPublicoViaGetSemAutenticacaoComDadosDoSeedDev() throws Exception {
+        mockMvc.perform(get("/api/v1/catalogo"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.categorias", hasSize(6)))
+                .andExpect(jsonPath("$.produtos", hasSize(7)))
+                .andExpect(jsonPath("$.totalProdutos").value(7))
+                .andExpect(jsonPath("$.produtos[*].nome", everyItem(not(containsStringIgnoringCase("cigarro")))))
+                .andExpect(jsonPath("$.produtos[*].nome", everyItem(not(containsStringIgnoringCase("tabaco")))))
+                .andExpect(jsonPath("$.produtos[?(@.disponibilidade == 'DISPONIVEL')].podeSerPedido", everyItem(org.hamcrest.Matchers.is(true))))
+                .andExpect(jsonPath("$.produtos[?(@.disponibilidade == 'INDISPONIVEL')].podeSerPedido", everyItem(org.hamcrest.Matchers.is(false))))
+                .andExpect(jsonPath("$.produtos[?(@.nome == 'Corona Long Neck 330ml')].disponibilidade", hasItem("INDISPONIVEL")))
+                .andExpect(jsonPath("$.produtos[?(@.nome == 'Heineken 350ml')].disponibilidade", hasItem("DISPONIVEL")));
     }
 }

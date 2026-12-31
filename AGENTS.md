@@ -16,17 +16,20 @@ entra. Portfólio é consequência; versão vendável espera uma segunda loja.
 ## Estado atual do repositório (não invente o resto)
 
 - Front em `lista-precos/`: React 19 + Vite, JavaScript, ESLint e testes com
-  `node --test`. Ainda exibe dados estáticos; integração com a API pública e
-  remoção do tabaco no front entram na Sprint 2 (#15).
+  `node --test`. Limpeza imediata em produção (tabaco, GA4 e código morto)
+  tratada em `#42` (Sprint 2); integração com a API pública e CORS entram na
+  Sprint 3 (`#15`/`#31`/`#32`), após o deploy HTTPS do back-end (`#43`).
 - Back-end em `backend/`: Java 21 + Spring Boot 3.5 + PostgreSQL + Flyway +
   JaCoCo (`backend/pom.xml`). Já possui modelagem do catálogo (`V1`), seed de
   desenvolvimento sem tabaco (`V2`) e endpoints públicos `GET /api/v1/catalogo`,
   `/api/v1/catalogo/categorias` e `/api/v1/catalogo/produtos/{id}`.
 - CI no GitHub Actions (`.github/workflows/ci.yml`) com job `build`, relatório
   visual no PR e análise no SonarQube Cloud.
-- Issues e board no GitHub são a fonte do escopo. Sprint 1 concluída (#1 CI,
-  #2 catálogo com Flyway, #3 endpoint público). Sprint 2: #15, #16, #17 (e #22
-  em paralelo). Restante do primeiro corte: #18 a #21.
+- Issues e board no GitHub são a fonte do escopo (capacidade real: 3h45/semana):
+  - **Sprint 1 (concluída):** `#1` CI, `#2` catálogo com Flyway, `#3` endpoint público.
+  - **Sprint 2 (enxuta, P0):** `#42` limpeza de produção, `#22` decisões jurídicas/fiscais/cartão, PR `#40` consolidação de docs e `#43` deploy HTTPS do back-end.
+  - **Sprint 3 (P0):** `#15`/`#31`/`#32` integração front↔API e `#17`/`#33`–`#36`/`#44` pedidos com snapshot, idempotência e acompanhamento por token (`#34` pausada até validação de 5–8 carrinhos reais pela loja).
+  - **Pós-Sprint 3 (P1):** `#16`/`#37`–`#39` carrinho, `#18` login, `#19`/`#47` painel e transições, `#45`/`#46` gestão de disponibilidade/preços, `#20` pagamento presencial e `#21` retirada com código.
 
 ## Como rodar e verificar
 
@@ -72,9 +75,12 @@ status check exigido pela proteção da branch `main`.
   código, quantidade e preço próprios. Nunca confunda "uma caixa" com
   "uma unidade".
 - **Preço por modalidade** (dinheiro, Pix, débito, crédito) aparece claro
-  antes do pedido, nunca só no último passo. Acréscimo de cartão é calculado
-  numa classe de cálculo com testes, sem entidade nova para isso, e o valor
-  aplicado fica guardado no pedido. Seed leva só preço base.
+  antes do pedido, nunca só no último passo. Preço por apresentação/modalidade
+  (incluindo acréscimo específico de item quando confirmado) fica na tabela
+  `preco`; acréscimo sobre o pedido inteiro só entra no motor de pedidos se
+  confirmado pela loja. **Nunca cobrar duas vezes o mesmo acréscimo** e nunca
+  espalhar regras baseadas em substring de nome de produto no código Java
+  (`#34` pausada até validação de 5–8 carrinhos reais pela loja).
 - **Total é calculado no back-end**, a partir do banco, revalidando produto,
   apresentação, preço, disponibilidade e quantidade no envio. O front nunca
   é fonte de preço.

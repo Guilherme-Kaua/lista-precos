@@ -2,8 +2,8 @@
 
 | Campo | Valor |
 | --- | --- |
-| Versão | 1.0 |
-| Data | 26/12/2026 |
+| Versão | 1.1 |
+| Data | 31/12/2026 |
 | Status | Vigente para o desenvolvimento do MVP e do piloto |
 | Product Owner e desenvolvedor | Guilherme |
 | Scrum Master | Liz |
@@ -204,14 +204,15 @@ catálogo, nem na busca, nem em categoria, link ou endpoint público.
 ### 5.3 Estados
 
 Pedido e pagamento são estados **separados**; nenhum sobrescreve o outro.
+Na revisão v1.1, o estado `ACEITO` foi unificado a `EM_PREPARACAO` (aceitar o pedido já inicia a separação, mantendo o histórico completo de quem executou cada ação em `evento_pedido`).
 
 ```text
-Pedido:        AGUARDANDO_ACEITE → ACEITO → EM_PREPARACAO
+Pedido:        AGUARDANDO_ACEITE → EM_PREPARACAO
                → PRONTO_PARA_RETIRADA → RETIRADO
                AGUARDANDO_ACEITE → RECUSADO (com motivo)
-               ACEITO / EM_PREPARACAO / PRONTO_PARA_RETIRADA
+               EM_PREPARACAO / PRONTO_PARA_RETIRADA
                  → CANCELADO (manual, com motivo)
-               → EXPIRADO (prazo operacional, P1)
+               → EXPIRADO (prazo operacional, pós-piloto)
 
 Pagamento:     AGUARDANDO_PAGAMENTO_PRESENCIAL → PAGO
                PAGO + cancelamento → DEVOLUCAO_PENDENTE → DEVOLVIDO
@@ -395,34 +396,23 @@ com o mesmo código é impedida.
   back-end/piloto para colocar no ar. Nada de criar infraestrutura antes
   da necessidade.
 
-## 9. Modelo de dados conceitual (MVP)
+## 9. Modelo de dados conceitual (MVP — revisado v1.1)
 
-Entidades sugeridas; detalhe físico fica nas issues de modelagem:
+Modelo consolidado em **9 tabelas** enxutas (eliminando tabelas 1:1 separadas para contato, acréscimo, token e retirada):
 
-- `Product` — identidade, nome, descrição, categoria, status, imagem.
-- `SaleOption` — apresentação (unidade/pacote/caixa), rótulo, fator de
-  conversão.
-- `PriceRule` — produto, apresentação, modalidade de pagamento, valor,
-  validade opcional.
-- `CustomerContact` — nome e telefone estritamente necessários ao pedido.
-- `AgeVerification` — resultado, provedor/referência e data, com dados
-  minimizados.
-- `Order` — código público, cliente, modalidade, status, total, datas.
-- `OrderItem` — snapshot de nome, apresentação, quantidade, preço e
-  subtotal.
-- `OrderSurcharge` — snapshot do acréscimo aplicado e sua justificativa.
-  (Sem entidade `OrderSurchargeRule`: regra de acréscimo é classe de
-  cálculo com testes, decisão v2.2.)
-- `OrderAccessToken` — hash do link de acompanhamento.
-- `PaymentRecord` — método presencial, valor, status, referência do
-  comprovante, funcionário e horário.
-- `Pickup` — código/hash, recebedor, funcionário e horário.
-- `Employee` — credencial, função e situação.
-- `AuditEvent` — ator, ação, entidade, data/hora e metadados mínimos.
+1. `categoria` — código, nome, subtítulo, ordem de exibição, ativa *(implementada na V1)*.
+2. `produto` — categoria, nome, descrição, imagem, disponibilidade manual (`DISPONIVEL`/`INDISPONIVEL`), restrição regulamentar (`NENHUMA`/`ALCOOL`/`TABACO`), ativo *(implementada na V1)*.
+3. `apresentacao` — produto, código, tipo (`UNIDADE`/`PACOTE`/`CAIXA`), rótulo, fator de conversão, ativa *(implementada na V1)*.
+4. `preco` — apresentação, modalidade de pagamento (`DINHEIRO`/`PIX`/`DEBITO`/`CREDITO`), valor em `NUMERIC(10, 2)` *(implementada na V1)*.
+5. `funcionario` — nome, login individual, hash de senha (BCrypt), papel (`ADMIN`/`ATENDENTE`), ativo.
+6. `pedido` — código público, nome e telefone mínimos do cliente, modalidade escolhida, status do pedido, status do pagamento, subtotal, valor e justificativa de acréscimo aplicado, total, chave de idempotência, hash do token de acompanhamento, código aleatório de retirada, motivo de recusa/cancelamento e dados da retirada (`retirado_em`, `retirado_por_id`, `recebedor_nome`).
+7. `item_pedido` — snapshot imutável de nome do produto, apresentação, fator de conversão, quantidade, preço unitário e subtotal.
+8. `pagamento_pedido` — modalidade presencial, valor recebido, troco, status (`PAGO`/`DEVOLUCAO_PENDENTE`/`DEVOLVIDO`), referência do comprovante, funcionário e horário.
+9. `evento_pedido` — auditoria mínima de quem fez o quê e quando nas transições de pedido e pagamento.
 
-**Não criar no MVP:** reserva de estoque, movimentação quantitativa de
-estoque, campanha de marketing automatizada e registros de pagamento
-online.
+*(A tabela `verificacao_idade` só será criada se a consulta jurídica `#22` exigir formalmente esse registro.)*
+
+**Não criar no MVP:** reserva de estoque, movimentação quantitativa de estoque, campanhas de marketing automatizadas e registros de pagamento online.
 
 ## 10. Integrações
 
@@ -480,51 +470,43 @@ abertura:
 
 ## 13. Roadmap
 
-### Sprint 1 — 28/12/2026 a 08/01/2027 (fundação)
+### Sprint 1 — Concluída (fundação)
 
-Capacidade real: bloco de programação de 45 min/dia, seg–sex
-(3h45/semana); na sprint, 6h45 sem o dia 01/01. Escopo, nesta ordem:
+Capacidade real: bloco de programação de 45 min/dia, seg–sex (3h45/semana). Entregas concluídas e fechadas:
 
-1. `#1` Configurar CI — GitHub Actions com job `build`.
-2. `#2` Modelar catálogo com Flyway (produtos, apresentações e preços),
-   com dados de exemplo e seed sem tabaco.
-3. `#3` Endpoint público do catálogo, com disponibilidade manual,
-   categorias e busca.
+1. `#1` (`#4`, `#5`, `#6`) Configurar CI — GitHub Actions com job `build`, PostgreSQL 16 e SonarQube Cloud.
+2. `#2` (`#7`–`#10`) Modelar catálogo com Flyway (`V1` schema + `V2` seed `dev` sem tabaco).
+3. `#3` (`#11`–`#14`) Endpoint público do catálogo (`GET /api/v1/catalogo`, `/categorias`, `/produtos/{id}`).
 
-Testes entram nos critérios de aceite de cada issue, não como issue
-separada. Autenticação e telas ficam para depois da fundação.
+### Sprint 2 — Enxuta (P0: conformidade, decisões e infraestrutura)
 
-### Primeiro corte — pós-Sprint 1
+Calibrada para `3h45/semana`:
 
-Issues #15–#22: remover tabaco do catálogo público, carrinho, pedido com
-snapshot e cálculo no back-end, login por funcionário, painel com polling
-e alerta sonoro, pagamento presencial registrado, retirada com código e
-consulta jurídica de idade. Resultado: fluxo ponta a ponta em teste
-interno.
+1. `#42` Limpeza imediata em produção (remover tabaco, Google Analytics e código morto do front-end).
+2. `#22` Decisões externas de bloqueio: consulta jurídica sobre álcool, processo fiscal (`RF-23`) e validação de 5–8 carrinhos reais de acréscimo de cartão pela loja (pré-requisito para destravar `#34`).
+3. Consolidação de documentação (`PR #40`: `AGENTS.md`, `README.md` visual e revisão v1.1 deste PRD).
+4. `#43` Deploy HTTPS do back-end com PostgreSQL, CORS e backup restaurável.
 
-### MVP do piloto — completar os P0
+### Sprint 3 — Integração do catálogo e núcleo de pedidos (P0)
 
-Restante dos 25 P0 do backlog v2.1/v2.2 e os critérios de lançamento da
-seção 12.
+1. `#15` (`#31`, `#32`) Integração do front-end ao `GET /api/v1/catalogo` com testes reais.
+2. `#17` (`#33`–`#36`) e `#44` (`RF-14`) Criação de pedido com snapshot, idempotência, cálculo no back-end (liberando `#34` somente após os 5–8 carrinhos validados) e acompanhamento público por link protegido com token.
 
-### P1 — estabilização do piloto (10 itens)
+### Pós-Sprint 3 — Operação do piloto (P1)
 
-Permissões por função, retirada por terceiro, solicitação de cancelamento
-como entidade própria, devolução manual rastreável, expiração operacional
-de pedidos pendentes, painel otimizado para celular, divulgação com QR
-Codes e origem do pedido, prova de conceito da Point e diagnósticos de
-estoque e de políticas do WhatsApp. Entra conforme o uso revelar
-necessidade.
+1. `#16` (`#37`–`#39`) Carrinho de compras e fluxo de envio no front-end.
+2. `#18` Login individual por funcionário e auditoria mínima (`evento_pedido`).
+3. `#19` + `#47` Painel responsivo de pedidos com polling 5–10s, alerta sonoro, transições simplificadas e checklist visual local.
+4. `#45` + `#46` Gestão manual de disponibilidade e preços por apresentação/modalidade no painel.
+5. `#20` + `#21` Registro de pagamento presencial (incluindo devolução em cancelamento) e conferência de retirada com código.
 
-### P2 — automação seletiva (15 itens)
+### Pós-piloto (P2 — somente após validação com clientes reais)
 
-Auditoria completa e relatórios (decisão v2.2), integração com a Point,
-Pix e cartão online com webhooks e conciliação, WhatsApp Business
-Platform e notificações transacionais permitidas, consentimento de
-marketing, campanhas com revisão de conformidade, funil e atribuição,
-kits e ofertas, e — só após validação operacional —
-estoque quantitativo e reservas com expiração. Só iniciar depois de
-validar a operação básica e provar que o investimento se justifica.
+Expiração operacional de pedidos pendentes/não retirados, pausa manual de pedidos ("loja fechada agora"), divulgação com QR Code para o balcão, resumo semanal simples de métricas da operação e retirada por terceiro autorizado (se a loja pedir).
+
+### Removidos do planejamento ativo (v1.1)
+
+Os itens especulativos anteriormente listados como P2 no backlog inicial — integração com Point Smart 2, gateway de pagamentos online (Pix/cartão com webhooks e conciliação), automação de WhatsApp Business Platform, campanhas/marketing, CRM/funil/atribuição, kits/ofertas, estoque quantitativo com reserva digital, solicitação de cancelamento como entidade própria e multi-loja/SaaS — foram **retirados do planejamento ativo** para proteger o foco no piloto real. O histórico permanece preservado; qualquer reabertura exige demanda comprovada em operação real.
 
 ### Processo
 
@@ -559,11 +541,10 @@ validar a operação básica e provar que o investimento se justifica.
 Registrar a resposta na issue correspondente e atualizar este PRD quando
 decidir. Enquanto não houver decisão, não inventar requisito:
 
-1. **Acréscimos de cartão:** acréscimo por item e por pedido se somam? O
-   acréscimo por item vale por unidade ou por linha? O que significa
-   "comprados sozinhos" para doces/salgados/energéticos? Quais são as
-   exceções para itens de até R$ 2? Débito e crédito seguem a mesma
-   regra?
+1. **Acréscimos de cartão (issue `#34` pausada até validação):** antes de implementar qualquer cálculo de acréscimo, validar **5–8 carrinhos reais** com a loja (produtos/apresentações, quantidades, modalidade, preço individual, acréscimos aplicáveis, total final e confirmação da loja), respeitando a fronteira:
+   - Preço por produto/apresentação/modalidade (e acréscimo específico de item, quando confirmado) → tabela `preco`.
+   - Acréscimo sobre o pedido inteiro → motor de pedidos, **somente se confirmado**.
+   - **Proibido:** cobrar duas vezes o mesmo acréscimo ou espalhar regras por substring de nome de produto no Java.
 2. **Idade:** qual mecanismo a consulta jurídica aprova para o porte e o
    modelo da loja, com qual provedor e custo, e o que exatamente fica
    guardado como evidência?
@@ -637,3 +618,4 @@ Fontes completas estão na seção 9 do backlog v2.1 que originou este PRD.
 | Versão | Data | Mudança |
 | --- | --- | --- |
 | 1.0 | 26/12/2026 | Primeira versão, consolidando especificação de 25/12/2026, backlog v2.1 e decisões v2.2 |
+| 1.1 | 31/12/2026 | Consolidação pós-Auditoria Adversarial 10X: modelo enxuto em 9 tabelas, unificação `ACEITO` → `EM_PREPARACAO`, pausa de `#34` até 5–8 carrinhos validados, Sprint 2/3 calibradas para 3h45/semana e corte do P2 especulativo |

@@ -23,6 +23,8 @@
 
 [🌐 Catálogo Online](https://guilherme-kaua.github.io/lista-precos/) ·
 [📄 PRD do Produto](docs/PRD.md) ·
+[🏗️ Arquitetura](docs/ARCHITECTURE.md) ·
+[🧭 Decisões (ADRs)](docs/DECISIONS.md) ·
 [🤖 Diretrizes (`AGENTS.md`)](AGENTS.md) ·
 [✅ Checklist IA](docs/checklist-desenvolvimento-com-ia.md) ·
 [📋 Milestones & Backlog](https://github.com/Guilherme-Kaua/lista-precos/milestones) ·
@@ -112,7 +114,7 @@ lista-precos/
 │   └── workflows/     # CI (PostgreSQL 16 + SonarCloud) e Deploy GitHub Pages
 ├── backend/           # API Spring Boot 3.5 (Java 21, Flyway V1/V2, JPA, JaCoCo)
 ├── lista-precos/      # Aplicação web React 19 + Vite + testes (node --test)
-├── docs/              # PRD, checklist de desenvolvimento com IA e screenshots
+├── docs/              # PRD, arquitetura, ADRs, checklist de IA e screenshots
 └── AGENTS.md          # Regras de engenharia e negócio para humanos e agentes
 ```
 

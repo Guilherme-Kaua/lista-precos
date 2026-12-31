@@ -27,12 +27,13 @@ O projeto está evoluindo para um sistema de pedidos com retirada presencial. O 
 
 ## Tecnologias
 
-- React
-- Vite
-- JavaScript, HTML e CSS
-- ESLint
+- **Front-end (`lista-precos/`):** React 19, Vite, JavaScript, HTML, CSS, ESLint e `node --test`
+- **Back-end (`backend/`):** Java 21, Spring Boot 3.5, Spring Data JPA, PostgreSQL, Flyway e JaCoCo
+- **Qualidade/CI:** GitHub Actions (`build`) e SonarQube Cloud
 
 ## Como rodar
+
+### Front-end
 
 Requer Node.js instalado. O código fica na pasta `lista-precos` dentro do repositório:
 
@@ -42,8 +43,20 @@ npm install
 npm run dev
 ```
 
-Para gerar a versão de produção:
+Para validar e gerar a versão de produção:
 
 ```bash
+npm run lint
+npm test
 npm run build
+```
+
+### Back-end
+
+Requer Java 21 e PostgreSQL configurados via variáveis de ambiente (`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, com perfil `dev` opcional para carregar o seed de desenvolvimento sem tabaco):
+
+```bash
+cd backend
+./mvnw test
+./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
 ```

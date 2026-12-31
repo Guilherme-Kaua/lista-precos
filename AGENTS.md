@@ -15,28 +15,43 @@ entra. Portfólio é consequência; versão vendável espera uma segunda loja.
 
 ## Estado atual do repositório (não invente o resto)
 
-- Hoje só existe o front em `lista-precos/`: React 19 + Vite, JavaScript, ESLint.
-- O back-end Java/Spring Boot + PostgreSQL + Flyway ainda será criado na
-  Sprint 1 (CI, modelagem do catálogo, endpoint público). Antes de rodar
-  comando de back-end, confira se o módulo e o `pom.xml` já existem e onde.
-- Issues e board no GitHub são a fonte do escopo. Sprint 1: #1 CI, #2 catálogo
-  com Flyway, #3 endpoint público. Primeiro corte: #15 a #22.
+- Front em `lista-precos/`: React 19 + Vite, JavaScript, ESLint e testes com
+  `node --test`. Ainda exibe dados estáticos; integração com a API pública e
+  remoção do tabaco no front entram na Sprint 2 (#15).
+- Back-end em `backend/`: Java 21 + Spring Boot 3.5 + PostgreSQL + Flyway +
+  JaCoCo (`backend/pom.xml`). Já possui modelagem do catálogo (`V1`), seed de
+  desenvolvimento sem tabaco (`V2`) e endpoints públicos `GET /api/v1/catalogo`,
+  `/api/v1/catalogo/categorias` e `/api/v1/catalogo/produtos/{id}`.
+- CI no GitHub Actions (`.github/workflows/ci.yml`) com job `build`, relatório
+  visual no PR e análise no SonarQube Cloud.
+- Issues e board no GitHub são a fonte do escopo. Sprint 1 concluída (#1 CI,
+  #2 catálogo com Flyway, #3 endpoint público). Sprint 2: #15, #16, #17 (e #22
+  em paralelo). Restante do primeiro corte: #18 a #21.
 
 ## Como rodar e verificar
 
-Front (existe hoje):
+Front (`lista-precos/`):
 
 ```bash
 cd lista-precos
 npm install
 npm run dev     # desenvolvimento
 npm run lint    # precisa passar sem warning
+npm test        # testes automatizados (node --test)
 npm run build   # precisa passar
 ```
 
-Back-end (quando o módulo existir): rode os testes do módulo alterado e o
-build completo antes de abrir PR, ex. `./mvnw test`. Se o comando não existir
-ainda, diga isso em vez de fingir que testou.
+Back-end (`backend/`, requer Java 21 e PostgreSQL para os testes de integração):
+
+```bash
+cd backend
+./mvnw test     # testes automatizados
+./mvnw verify   # testes + relatório JaCoCo
+```
+
+Rode os testes do módulo alterado e o build completo antes de abrir PR. Se
+algum comando não puder rodar no ambiente local (ex.: sem PostgreSQL ativo),
+diga isso na PR em vez de fingir que testou.
 
 CI: o job do GitHub Actions **precisa se chamar exatamente `build`** — é o
 status check exigido pela proteção da branch `main`.

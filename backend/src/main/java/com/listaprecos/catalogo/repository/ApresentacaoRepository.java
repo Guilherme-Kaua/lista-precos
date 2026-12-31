@@ -15,7 +15,7 @@ public interface ApresentacaoRepository extends JpaRepository<Apresentacao, Long
     List<Apresentacao> findByProdutoIdOrderByFatorConversaoAscIdAsc(Long produtoId);
 
     @Query("""
-            SELECT a
+            SELECT DISTINCT a
             FROM Apresentacao a
             JOIN FETCH a.precos pr
             WHERE a.produto.id IN :produtoIds

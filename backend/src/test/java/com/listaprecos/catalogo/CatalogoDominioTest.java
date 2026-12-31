@@ -85,4 +85,14 @@ class CatalogoDominioTest {
         assertThatThrownBy(() -> produto.adicionarApresentacao("COD", TipoApresentacao.UNIDADE, "   ", 1))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void deveManterOrdemExplicitaDeExibicaoDasModalidadesDePagamento() {
+        assertThat(ModalidadePagamento.DINHEIRO.getOrdemExibicao())
+                .isLessThan(ModalidadePagamento.PIX.getOrdemExibicao());
+        assertThat(ModalidadePagamento.PIX.getOrdemExibicao())
+                .isLessThan(ModalidadePagamento.DEBITO.getOrdemExibicao());
+        assertThat(ModalidadePagamento.DEBITO.getOrdemExibicao())
+                .isLessThan(ModalidadePagamento.CREDITO.getOrdemExibicao());
+    }
 }

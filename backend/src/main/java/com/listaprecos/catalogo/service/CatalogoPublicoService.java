@@ -13,7 +13,6 @@ import com.listaprecos.catalogo.model.RestricaoRegulamentar;
 import com.listaprecos.catalogo.repository.ApresentacaoRepository;
 import com.listaprecos.catalogo.repository.CategoriaRepository;
 import com.listaprecos.catalogo.repository.ProdutoRepository;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -31,7 +30,7 @@ public class CatalogoPublicoService {
             "Disponibilidade sujeita à confirmação física pela loja antes do aceite do pedido.";
 
     private static final Comparator<Preco> ORDEM_MODALIDADE =
-            Comparator.comparingInt(preco -> preco.getModalidadePagamento().ordinal());
+            Comparator.comparingInt(preco -> preco.getModalidadePagamento().getOrdemExibicao());
 
     private final CategoriaRepository categoriaRepository;
     private final ProdutoRepository produtoRepository;
@@ -94,14 +93,16 @@ public class CatalogoPublicoService {
 
     private Map<Long, List<Apresentacao>> agruparApresentacoesPorProduto(List<Long> produtoIds) {
         List<Apresentacao> apresentacoes = apresentacaoRepository.buscarAtivasComPrecosPorProdutoIds(produtoIds);
-        Map<Long, List<Apresentacao>> agrupado = new LinkedHashMap<>();
+        Map<Long, Map<Long, Apresentacao>> porProdutoEId = new LinkedHashMap<>();
         for (Apresentacao apresentacao : apresentacoes) {
             Long produtoId = apresentacao.getProduto().getId();
-            List<Apresentacao> lista = agrupado.computeIfAbsent(produtoId, ignored -> new ArrayList<>());
-            if (!lista.contains(apresentacao)) {
-                lista.add(apresentacao);
-            }
+            porProdutoEId
+                    .computeIfAbsent(produtoId, ignored -> new LinkedHashMap<>())
+                    .putIfAbsent(apresentacao.getId(), apresentacao);
         }
+        Map<Long, List<Apresentacao>> agrupado = new LinkedHashMap<>();
+        porProdutoEId.forEach((produtoId, mapaApresentacoes) ->
+                agrupado.put(produtoId, List.copyOf(mapaApresentacoes.values())));
         return agrupado;
     }
 

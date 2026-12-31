@@ -15,28 +15,46 @@ entra. Portfólio é consequência; versão vendável espera uma segunda loja.
 
 ## Estado atual do repositório (não invente o resto)
 
-- Hoje só existe o front em `lista-precos/`: React 19 + Vite, JavaScript, ESLint.
-- O back-end Java/Spring Boot + PostgreSQL + Flyway ainda será criado na
-  Sprint 1 (CI, modelagem do catálogo, endpoint público). Antes de rodar
-  comando de back-end, confira se o módulo e o `pom.xml` já existem e onde.
-- Issues e board no GitHub são a fonte do escopo. Sprint 1: #1 CI, #2 catálogo
-  com Flyway, #3 endpoint público. Primeiro corte: #15 a #22.
+- Front em `lista-precos/`: React 19 + Vite, JavaScript, ESLint e testes com
+  `node --test`. Limpeza imediata em produção (tabaco, GA4 e código morto)
+  tratada em `#42` (Sprint 2); integração com a API pública e CORS entram na
+  Sprint 3 (`#15`/`#31`/`#32`), após o deploy HTTPS do back-end (`#43`).
+- Back-end em `backend/`: Java 21 + Spring Boot 3.5 + PostgreSQL + Flyway +
+  JaCoCo (`backend/pom.xml`). Já possui modelagem do catálogo (`V1`), seed de
+  desenvolvimento sem tabaco (`V2`) e endpoints públicos `GET /api/v1/catalogo`,
+  `/api/v1/catalogo/categorias` e `/api/v1/catalogo/produtos/{id}`.
+- CI no GitHub Actions (`.github/workflows/ci.yml`) com job `build`, relatório
+  visual no PR e análise no SonarQube Cloud.
+- Issues e board no GitHub são a fonte do escopo (capacidade real: 3h45/semana):
+  - **Sprint 1 (concluída):** `#1` CI, `#2` catálogo com Flyway, `#3` endpoint público.
+  - **Sprint 2 (enxuta, P0):** `#42` limpeza de produção, `#22` decisões jurídicas/fiscais/cartão, PR `#40` consolidação de docs e `#43` deploy HTTPS do back-end.
+  - **Sprint 3 (P0):** `#15`/`#31`/`#32` integração front↔API e `#17`/`#33`–`#36`/`#44` pedidos com snapshot, idempotência e acompanhamento por token (`#34` pausada até validação de 5–8 carrinhos reais pela loja).
+  - **Pós-Sprint 3 (P1):** `#16`/`#37`–`#39` carrinho, `#18` login, `#19`/`#47` painel e transições, `#45`/`#46` gestão de disponibilidade/preços, `#20` pagamento presencial e `#21` retirada com código.
 
 ## Como rodar e verificar
 
-Front (existe hoje):
+Front (`lista-precos/`):
 
 ```bash
 cd lista-precos
 npm install
 npm run dev     # desenvolvimento
 npm run lint    # precisa passar sem warning
+npm test        # testes automatizados (node --test)
 npm run build   # precisa passar
 ```
 
-Back-end (quando o módulo existir): rode os testes do módulo alterado e o
-build completo antes de abrir PR, ex. `./mvnw test`. Se o comando não existir
-ainda, diga isso em vez de fingir que testou.
+Back-end (`backend/`, requer Java 21 e PostgreSQL para os testes de integração):
+
+```bash
+cd backend
+./mvnw test     # testes automatizados
+./mvnw verify   # testes + relatório JaCoCo
+```
+
+Rode os testes do módulo alterado e o build completo antes de abrir PR. Se
+algum comando não puder rodar no ambiente local (ex.: sem PostgreSQL ativo),
+diga isso na PR em vez de fingir que testou.
 
 CI: o job do GitHub Actions **precisa se chamar exatamente `build`** — é o
 status check exigido pela proteção da branch `main`.
@@ -57,9 +75,12 @@ status check exigido pela proteção da branch `main`.
   código, quantidade e preço próprios. Nunca confunda "uma caixa" com
   "uma unidade".
 - **Preço por modalidade** (dinheiro, Pix, débito, crédito) aparece claro
-  antes do pedido, nunca só no último passo. Acréscimo de cartão é calculado
-  numa classe de cálculo com testes, sem entidade nova para isso, e o valor
-  aplicado fica guardado no pedido. Seed leva só preço base.
+  antes do pedido, nunca só no último passo. Preço por apresentação/modalidade
+  (incluindo acréscimo específico de item quando confirmado) fica na tabela
+  `preco`; acréscimo sobre o pedido inteiro só entra no motor de pedidos se
+  confirmado pela loja. **Nunca cobrar duas vezes o mesmo acréscimo** e nunca
+  espalhar regras baseadas em substring de nome de produto no código Java
+  (`#34` pausada até validação de 5–8 carrinhos reais pela loja).
 - **Total é calculado no back-end**, a partir do banco, revalidando produto,
   apresentação, preço, disponibilidade e quantidade no envio. O front nunca
   é fonte de preço.

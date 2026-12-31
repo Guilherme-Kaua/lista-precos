@@ -1,6 +1,6 @@
 {
-    "name": "",
-    "short_name": "",
+    "name": "Lista de Preços",
+    "short_name": "Preços",
     "icons": [
         {
             "src": "/lista-precos/android-chrome-192x192.png",
@@ -13,7 +13,7 @@
             "type": "image/png"
         }
     ],
-    "theme_color": "#ffffff",
-    "background_color": "#ffffff",
+    "theme_color": "#1a1209",
+    "background_color": "#1a1209",
     "display": "standalone"
 }

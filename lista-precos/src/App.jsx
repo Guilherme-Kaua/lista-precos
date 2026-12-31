@@ -110,24 +110,6 @@ const rawData = [
     ],
   },
   {
-    key: "cigarro",
-    categoria: "🚬 Cigarros & Acessórios",
-    subtitulo: "Caixa = carteira ou pacote • Isqueiro com acréscimo menor",
-    cor: "#b5a898",
-    itens: [
-      { id: 53, nome: "Rothmans (Azul/Vermelho)", unidade: 1, caixa: 11, cartao: 12 },
-      { id: 54, nome: "Calton", unidade: 2, caixa: 16, cartao: 17 },
-      { id: 55, nome: "Lucky Strike Vermelho", unidade: null, caixa: 13, cartao: 14 },
-      { id: 56, nome: "Lucky Strike Double", unidade: 1, caixa: 14, cartao: 15 },
-      { id: 57, nome: "Derb Azul", unidade: null, caixa: 13, cartao: 14 },
-      { id: 58, nome: "Free do Vermelho", unidade: null, caixa: 13, cartao: 14 },
-      { id: 59, nome: "Gift", unidade: 0.5, caixa: 6, cartao: 7 },
-      { id: 60, nome: "Seda", unidade: 0.5, caixa: 4, cartao: null },
-      { id: 61, nome: "Isqueiro BIC Grande", unidade: 6, caixa: null, cartao: 6.5 },
-      { id: 62, nome: "Fósforo", unidade: 1, caixa: null, cartao: null },
-    ],
-  },
-  {
     key: "salgado",
     categoria: "🍟 Salgadinhos",
     subtitulo: "Sem acréscimo no cartão quando sozinho",
@@ -259,22 +241,6 @@ const resolveCartao = (catKey, item) => {
     return item.cartao ?? base;
   }
 
-  if (catKey === "cigarro") {
-    if (nome.includes("isqueiro")) return base + 0.5;
-
-    if (
-      nome.includes("rothmans") ||
-      nome.includes("calton") ||
-      nome.includes("lucky strike") ||
-      nome.includes("derb") ||
-      nome.includes("free")
-    ) {
-      return base + 1;
-    }
-
-    return base;
-  }
-
   if (catKey === "doce" || catKey === "salgado") {
     return base;
   }
@@ -388,7 +354,7 @@ export default function App() {
           </span>
         </div>
         <p style={{ color: "#8d7a58", fontSize: 11, margin: 0, fontFamily: "monospace" }}>
-          {total} produtos · 08/06/2026
+          {total} produtos
         </p>
       </div>
 
@@ -551,7 +517,7 @@ export default function App() {
                   letterSpacing: 1,
                 }}
               >
-                {selectedCategory.categoria}
+                {selectedCategory.categoria ?? selectedCategory.nome}
               </span>
             </div>
             <div style={{ flex: 1, height: 1, background: selectedCategory.cor + "55" }} />
@@ -564,7 +530,7 @@ export default function App() {
               padding: "0 12px",
             }}
           >
-            {(temCaixa ? ["Produto", "Unidade", "Caixa¹", "Cartão"] : ["Produto", "Unidade", "Cartão"]).map((h) => (
+            {(temCaixa ? ["Produto", "Unidade", "Caixa", "Cartão"] : ["Produto", "Unidade", "Cartão"]).map((h) => (
               <span
                 key={h}
                 style={{
@@ -688,11 +654,7 @@ export default function App() {
           <br />
           • Vodka, Rum Montilla 1L, vinhos e cachaças: +R$1,00.
           <br />
-          • Cigarros em carteira ou pacote: +R$1,00 (Caixa = carteira/pacote).
-          <br />
           • Citrus 1L e água sem gás: +R$0,50.
-          <br />
-          • Isqueiro: +R$0,50.
           <br />
           • Quinta do Morgado 750ml: R$16,50 no cartão.
           <br />
